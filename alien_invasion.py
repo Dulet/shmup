@@ -46,6 +46,7 @@ def run_game():
     aliens = Group()
     stars = Group()
     powerups = Group()
+    floating_texts = Group()
     ship = Ship(ai_settings, screen, images)
     stats = GameStats(ai_settings)
     sb = Scoreboard(ai_settings, screen, stats)
@@ -62,21 +63,24 @@ def run_game():
     while True:
         gf.check_events(ai_settings, screen, stats, play_button, ship, bullets, sounds, images, exit_button)
         gf.update_screen(ai_settings, screen, stats, sb, stars, ship, aliens, bullets,
-                         play_button, counter, powerups, sounds, exit_button)
+                         play_button, counter, powerups, sounds, exit_button, floating_texts)
         if stats.game_active:
-            gf.update_bullets(ai_settings, screen, ship, aliens, bullets, sb, stats, sounds)
+            gf.update_bullets(ai_settings, screen, ship, aliens, bullets, sb, stats, sounds, floating_texts)
             gf.create_stars(ai_settings, screen, stars, images)
             gf.create_powerup(ai_settings, screen, powerups, images)
             gf.update_aliens(ai_settings, stats, screen, ship, aliens, bullets, images)
             gf.update_stars(stars, ai_settings)
             gf.update_powerup(powerups, ai_settings)
             gf.update_timer(ai_settings)
-            gf.powerup_check(ship, powerups, ai_settings, images, sounds, stats)
+            gf.powerup_check(ship, powerups, ai_settings, images, sounds, stats, screen, floating_texts)
             bullets.update()
             stars.update()
             powerups.update()
+            floating_texts.update()
             aliens.update()
             ship.update(bullets, ai_settings, screen, ship, sounds, images)
             # screen.blit(BackGround.image, BackGround.rect)
+        elif floating_texts:
+            floating_texts.empty()
 
 run_game()

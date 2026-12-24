@@ -5,6 +5,7 @@ from bullet import Bullet, Bullet21, Bullet22, Bullet31, Bullet32, Bullet33, Bul
 from alien import Alien, Alien2
 from star import Star
 from powerup import Powerup
+from hud import FloatingText, POWERUP_LABELS
 
 clock = pygame.time.Clock()
 frame_rate = 60
@@ -66,7 +67,7 @@ def check_keyup_events(event, ship):
     elif event.key == pygame.K_a:
         ship.fire = False
 
-def update_screen(ai_settings, screen, stats, sb, stars, ship, aliens, bullets, play_button, counter, powerups, sounds, exit_button):
+def update_screen(ai_settings, screen, stats, sb, stars, ship, aliens, bullets, play_button, counter, powerups, sounds, exit_button, floating_texts=None):
     """update images on screen and flip on the new screen"""
     screen.fill(ai_settings.bg_color)
      # redraw all bullets under ship
@@ -75,6 +76,7 @@ def update_screen(ai_settings, screen, stats, sb, stars, ship, aliens, bullets, 
     if not stats.game_active:
         play_button.draw_button()
         exit_button.draw_button()
+    sb.update()
     sb.show_score()
     counter.show_score()
     counter.prep_score()
@@ -82,6 +84,8 @@ def update_screen(ai_settings, screen, stats, sb, stars, ship, aliens, bullets, 
     stars.draw(screen)
     aliens.draw(screen)
     powerups.draw(screen)
+    if floating_texts is not None:
+        floating_texts.draw(screen)
     pygame.display.flip()
     level_up(ai_settings)
 
@@ -105,17 +109,17 @@ def fire_bullet(ai_settings, screen, ship, bullets, sounds, images):
             sounds.shipshot4.play()
 
 
-def update_bullets(ai_settings, screen, ship, aliens, bullets, sb, stats, sounds):
+def update_bullets(ai_settings, screen, ship, aliens, bullets, sb, stats, sounds, floating_texts=None):
     for bullet in bullets.copy():
         if bullet.rect.bottom <= 0:
             bullets.remove(bullet)
-    check_bullet_alien_collisions (ai_settings, screen, ship, aliens, bullets, sb, stats, sounds)
+    check_bullet_alien_collisions(ai_settings, screen, ship, aliens, bullets, sb, stats, sounds, floating_texts)
 #    if len(aliens) == 0:
 #        level_end(ai_settings, screen, ship, aliens, bullets)
 
 
 
-def check_bullet_alien_collisions(ai_settings, screen, ship, aliens, bullets, sb, stats, sounds):
+def check_bullet_alien_collisions(ai_settings, screen, ship, aliens, bullets, sb, stats, sounds, floating_texts=None):
     if ai_settings.pierce == 0:
         hit = pygame.sprite.groupcollide(bullets, aliens, True, False)
     else:
@@ -127,6 +131,8 @@ def check_bullet_alien_collisions(ai_settings, screen, ship, aliens, bullets, sb
                 stats.score += alien.points
                 sb.prep_score()
                 sounds.boom.play()
+                if floating_texts is not None:
+                    floating_texts.add(FloatingText(screen, f"+{alien.points}", alien.rect.centerx, alien.rect.centery, color=(255, 235, 120), duration=45, font_size=16))
             else:
                 sounds.hit.play()
 
@@ -192,52 +198,61 @@ def update_timer(ai_settings):
     clock.tick(frame_rate)
     return total_seconds
 
-def powerup_check(ship, powerups, ai_settings, images, sounds, stats):
+def powerup_check(ship, powerups, ai_settings, images, sounds, stats, screen, floating_texts):
     hits = pygame.sprite.spritecollide(ship, powerups, True)
     for hit in hits:
-        if hit.type[0] == 'autofire':
+        ptype = hit.type[0]
+        label, color = POWERUP_LABELS.get(ptype, (ptype.upper(), (255, 255, 120)))
+
+        if ptype == 'autofire':
             print(ai_settings.shoot_cooldown, ai_settings.fire_cooldown)
             if ai_settings.shoot_cooldown > 4:
                 ai_settings.shoot_cooldown -= 1
             else:
                 stats.score += 500
+                label = "+500 SCORE"
             # if not ai_settings.test:
             #     ai_settings.test = 1
             #     ai_settings.shoot_cooldown -= 5
             #     ai_settings.autofire_timer = int(ai_settings.frame_count/60)
             #     print(ai_settings.autofire_timer)
 
-        if hit.type[0] == 'pierce':
+        if ptype == 'pierce':
             print("pierce bullet")
             ai_settings.pierce = 1
             ai_settings.pierce_timer = int(ai_settings.frame_count/60)
 
-        if hit.type[0] == "bullet":
+        if ptype == "bullet":
             print("extra bullet")
             sounds.extrabullet.play()
             ai_settings.bullets_allowed += 1
 
-        if hit.type[0] == "speed":
+        if ptype == "speed":
             print("extra bullet speed")
             ai_settings.bullet_speed_factor += 0.5
 
-        if hit.type[0] == "double":
+        if ptype == "double":
             print("double shot")
             if ai_settings.bullet_type == 2:
                 ai_settings.bullets_allowed += 2
+                label = "DOUBLE +2 SHOTS"
             ai_settings.bullet_type = 2
 
-        if hit.type[0] == "triple":
+        if ptype == "triple":
             print("triple shot")
             if ai_settings.bullet_type == 3:
                 ai_settings.bullets_allowed += 3
+                label = "TRIPLE +3 SHOTS"
             ai_settings.bullet_type = 3
-        
-        if hit.type[0] == "quadruple":
+
+        if ptype == "quadruple":
             print("quadruple shot")
             if ai_settings.bullet_type == 4:
                 ai_settings.bullets_allowed += 4
+                label = "QUAD +4 SHOTS"
             ai_settings.bullet_type = 4
+
+        floating_texts.add(FloatingText(screen, label, hit.rect.centerx, hit.rect.top - 10, color=color))
 
     # if ai_settings.test == 1:
     #     if int(ai_settings.frame_count / 60) - ai_settings.autofire_timer > 5:
